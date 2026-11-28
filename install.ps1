@@ -41,12 +41,29 @@ if ((Get-Item $cf).Length -lt 1MB) { throw "cloudflared.exe looks broken, delete
 Say "cloudflared: ok" 'Green'
 
 # ----------------------------------------------------------------- ffmpeg ----
-if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-    Say "WARNING: ffmpeg is not on PATH" 'Yellow'
-    Say "  you need a build with ddagrab + h264_amf (gyan.dev 'essentials' has both)"
-    Say "  put ffmpeg.exe on PATH, or set the full path in config.json -> ffmpeg"
+# Needs ddagrab + h264_amf / h264_nvenc / h264_qsv. gyan.dev 'essentials' has all
+# three, so download it when nothing usable is on PATH.
+$ffmpegPath = $null
+$onPath = Get-Command ffmpeg -ErrorAction SilentlyContinue
+if ($onPath) {
+    $ffmpegPath = $onPath.Source
+    Say "ffmpeg: $ffmpegPath" 'Green'
 } else {
-    Say "ffmpeg: $((Get-Command ffmpeg).Source)" 'Green'
+    Say "ffmpeg not found, downloading gyan.dev essentials (~90 MB)..."
+    $bin = Join-Path $root 'bin'
+    New-Item -ItemType Directory -Force -Path $bin | Out-Null
+    $zip = Join-Path $env:TEMP 'h264desk-ffmpeg.zip'
+    try {
+        Invoke-WebRequest -Uri 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' `
+            -OutFile $zip -UseBasicParsing
+        Expand-Archive -Path $zip -DestinationPath $bin -Force
+    } finally {
+        Remove-Item $zip -ErrorAction SilentlyContinue
+    }
+    $exe = Get-ChildItem $bin -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1
+    if (-not $exe) { throw "ffmpeg download failed; grab a build from https://www.gyan.dev/ffmpeg/builds/" }
+    $ffmpegPath = $exe.FullName
+    Say "ffmpeg: $ffmpegPath" 'Green'
 }
 
 # ----------------------------------------------------------------- config ----
@@ -57,6 +74,7 @@ if (-not (Test-Path $cfgPath)) {
     $cfg.path = $hex.Substring(0, 20)
     $cfg.token = $hex.Substring(20, 32)
     $cfg.cloudflared = $cf
+    $cfg.ffmpeg = $ffmpegPath
     $cfg | ConvertTo-Json -Depth 5 | Set-Content $cfgPath -Encoding UTF8
     Say "config.json created with fresh secrets" 'Green'
 } else {
@@ -69,7 +87,7 @@ if (-not (Test-Path $cfgPath)) {
 # ------------------------------------------------------------------- link ----
 $urlFile = Join-Path $root 'current_url.txt'
 $link = $null
-for ($i = 0; $i -lt 45; $i++) {
+for ($i = 0; $i -lt 60; $i++) {
     Start-Sleep -Seconds 2
     if (Test-Path $urlFile) {
         $cand = (Get-Content $urlFile -Raw).Trim()
@@ -82,8 +100,17 @@ if ($link) {
     Say "OPEN THIS ON YOUR PHONE:" 'Cyan'
     Say $link 'White'
     Say ""
-    Say "(DNS for a fresh quick tunnel needs up to a minute; if it does not open, wait and retry)" 'DarkGray'
+    Say "(a fresh quick tunnel needs up to a minute for DNS; if it does not open, wait and retry)" 'DarkGray'
 } else {
     Say "tunnel is still starting - the link lands in current_url.txt" 'Yellow'
     Say "log: $root\server.log"
+}
+$cfgNow = Get-Content $cfgPath -Raw | ConvertFrom-Json
+if ($cfgNow.tunnel_mode -ne 'named') {
+    Say ""
+    Say "want a permanent address instead of a random one?" 'DarkGray'
+    Say "  cloudflared tunnel login" 'DarkGray'
+    Say "  cloudflared tunnel create h264desk" 'DarkGray'
+    Say "  cloudflared tunnel route dns h264desk desk.example.com" 'DarkGray'
+    Say "then set tunnel_mode=named, tunnel_name=h264desk, tunnel_hostname=desk.example.com in config.json" 'DarkGray'
 }

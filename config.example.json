@@ -5,10 +5,11 @@
   "ffmpeg": "ffmpeg",
   "cloudflared": "cloudflared.exe",
   "monitor": 0,
-  "fps": 30,
-  "bitrate": "6M",
   "preset": "hd",
-  "encoder": "amf",
+  "encoder": "auto",
   "tunnel": true,
+  "tunnel_mode": "quick",
+  "tunnel_name": "",
+  "tunnel_hostname": "",
   "idle_stop": 12
 }

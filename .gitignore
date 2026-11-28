@@ -12,6 +12,7 @@ venv/
 __pycache__/
 *.py[cod]
 cloudflared.exe
+/bin/
 ffmpeg.exe
 *.msi
 *.zip

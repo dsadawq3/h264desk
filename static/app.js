@@ -108,7 +108,7 @@ function cycleZoom() {
   }
   const next = presets[(idx + 1) % presets.length];
   setZoom(next, innerWidth / 2, innerHeight / 2, true);
-  hudZoom(next === 1 ? 'весь экран' : Math.round(next * 100) + '%');
+  hudZoom(next === 1 ? t('fit') : Math.round(next * 100) + '%');
 }
 
 function toDesk(clientX, clientY) {
@@ -155,7 +155,7 @@ function flushMove() {
 }
 
 function sendTap(clientX, clientY, button = 'l') {
-  if (!st.everFrame) { toast('ещё нет картинки — ждём кадр'); return; }
+  if (!st.everFrame) { toast(t('no_frame')); return; }
   const [x, y] = toDesk(clientX, clientY);
   st.want.x = x; st.want.y = y;
   st.draw.x = x; st.draw.y = y;
@@ -257,7 +257,7 @@ function drawFrame(frame) {
 
 async function makeDecoder() {
   const codec = await pickCodec();
-  if (!codec) throw new Error('WebCodecs H.264 недоступен в этом браузере');
+  if (!codec) throw new Error(t('no_codec'));
   const dec = new VideoDecoder({
     output: (f) => { try { drawFrame(f); } finally { f.close(); } },
     error: (e) => console.error('[dec]', e),
@@ -323,7 +323,7 @@ async function connect() {
     st.connecting = false;
     st.retry = 0;
     boot.classList.add('hide');
-    showStat('подключено');
+    showStat(t('connected'));
     st.everFrame = false;
   };
 
@@ -343,7 +343,7 @@ async function connect() {
     st.ws = null;
     st.retry = Math.min(st.retry + 1, 4);
     const delay = Math.min(8000, 900 * 2 ** st.retry);
-    showStat(`связь потеряна · реконнект ${Math.round(delay / 1000)}с`, true);
+    showStat(t('link_lost', { n: Math.round(delay / 1000) }), true);
     setTimeout(connect, delay);
   };
   ws.onerror = () => { try { ws.close(); } catch (_) {} };
@@ -358,7 +358,7 @@ function handleJson(raw) {
       // secrets were rotated: the old link is dead by design
       st.dead = true;
       boot.classList.remove('hide');
-      boot.innerHTML = '<span>ключ обновлён — открой новую ссылку</span>';
+      boot.innerHTML = '<span>' + t('rotated') + '</span>';
       try { if (st.ws) st.ws.close(); } catch (_) {}
       return;
     }
@@ -380,12 +380,12 @@ function handleJson(raw) {
   }
   if (m.t === 'clipdata') {
     navigator.clipboard?.writeText(m.s || '').then(
-      () => toast(`забрано ${(m.s || '').length} симв.`),
+      () => toast(t('copied', { n: (m.s || '').length })),
       () => toast((m.s || '').slice(0, 300)),
     );
     return;
   }
-  if (m.t === 'clipok') { toast(m.ok ? 'вставлено' : 'буфер занят'); return; }
+  if (m.t === 'clipok') { toast(t(m.ok ? 'pasted' : 'clip_busy')); return; }
 }
 
 // --------------------------------------------------------------------------- //
@@ -520,7 +520,7 @@ function onEnd(e) {
 
   if (g.mode === 'multi') {
     // two-finger tap with no movement = Esc
-    if (!g.multiMoved && performance.now() - g.multiT0 < 260) {
+    if (!g.multiMoved && !g.pinching && performance.now() - g.multiT0 < 260) {
       send({ t: 'kk', vk: 0x1B });
       if (navigator.vibrate) navigator.vibrate(10);
     }
@@ -731,7 +731,7 @@ tools.addEventListener('click', (e) => {
     st.dragArmed = !st.dragArmed;
     btn.classList.toggle('on', st.dragArmed);
     stage.classList.toggle('armed', st.dragArmed);
-    toast(st.dragArmed ? 'ЛКМ зажата — тащи пальцем' : 'ЛКМ отпущена');
+    toast(st.dragArmed ? t('hold_on') : t('hold_off'));
     return;
   }
   if (act === 'rclick') { send({ t: 'click', b: 'r' }); return; }
@@ -757,28 +757,29 @@ sheet.addEventListener('click', async (e) => {
     st.monitor = Number(btn.dataset.v);
     send({ t: 'monitor', i: st.monitor });
     syncSheet();
-    toast('экран ' + (st.monitor + 1));
+    toast(t('monitor') + ' ' + (st.monitor + 1));
     return;
   }
   if (btn.dataset.set === 'preset') {
     st.preset = btn.dataset.v;
     send({ t: 'preset', p: st.preset });
     syncSheet();
-    toast(st.preset === 'hd' ? 'HD 1080p' : 'Eco 720p');
+    toast(t(st.preset === 'hd' ? 'hd' : 'eco'));
     return;
   }
   if (btn.id === 'zoom-reset') { setZoom(1, null, null, true); return; }
   if (btn.id === 'clip-in') {
     try {
       const text = await navigator.clipboard.readText();
-      if (!text) { toast('буфер телефона пуст'); return; }
+      if (!text) { toast(t('clip_empty')); return; }
       send({ t: 'clip', s: text, paste: true });
     } catch (err) {
-      toast('браузер не дал буфер — разреши доступ');
+      toast(t('clip_denied'));
     }
     return;
   }
   if (btn.id === 'clip-out') { send({ t: 'getclip' }); return; }
+  if (btn.dataset.lang) { setLang(btn.dataset.lang); bumpTools(); return; }
   if (btn.id === 'sheet-close') { sheet.classList.add('hidden'); closeTools(); return; }
 });
 
@@ -831,7 +832,7 @@ function tick() {
     }
     if (st.ws && st.ws.readyState === 1 && st.everFrame && fps === 0) {
       // picture stalled: secure desktop, encoder restart or a dead link
-      showStat('кадры не идут…', true);
+      showStat(t('stalled'), true);
     }
   }
   requestAnimationFrame(tick);
@@ -839,15 +840,21 @@ function tick() {
 requestAnimationFrame(tick);
 
 layout();
+applyI18n();
 setCursorShape('arrow');
 syncZoomButton();
 connect();
+
+function onLangChanged() {
+  syncZoomButton();
+  if (!boot.classList.contains('hide')) boot.innerHTML = '<span>' + t('connecting') + '</span>';
+}
 
 // a hint instead of a panel that steals the first tap
 try {
   if (!localStorage.getItem('h264desk-hint')) {
     setTimeout(() => {
-      toast('тап — клик · 2 пальца — скролл/зум · полоска снизу — панель');
+      toast(t('tap_hint'));
       localStorage.setItem('h264desk-hint', '1');
     }, 1500);
   }
