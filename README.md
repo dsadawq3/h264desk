@@ -149,11 +149,12 @@ cloudflared tunnel route dns h264desk desk.example.com
 
 ## Security
 
-Everything lives under a secret path, `https://host/<20 hex>/`. `GET /` is a plain
+Everything lives under a secret path, `https://host/<20 hex>/<32 hex>/`. `GET /` is a plain
 404 — a scanner cannot tell what is listening.
 
-- `?k=<token>` is traded for an `HttpOnly` cookie, then the browser is redirected
-  to the clean URL, so the key never stays in history or `Referer`;
+- the link carries the token as a path segment, `/<secret>/<token>/`; the first
+  visit trades it for an `HttpOnly` cookie and redirects to `/<secret>/`, so the
+  token leaves the address bar and `Referer` for good;
 - the cookie is an HMAC of the token, not the token;
 - comparisons use `hmac.compare_digest`;
 - 20 misses from one IP in 5 minutes → 10 minute ban, keyed by `CF-Connecting-IP`;

@@ -64,6 +64,7 @@ Hub.catch_up(ws)                     new viewer starts at the last keyframe,
 | question | answered by |
 |---|---|
 | may this request in? | `access.Auth` + `webapp.dispatcher` |
+| may this request in? | `webapp.dispatcher`: token segment or cookie |
 | is the link still valid? | `access.cookie_value()` (HMAC of the token) |
 | which encoder? | `encoder.encoder_order()` — auto walks nvenc → qsv → amf → x264 |
 | is the encoder needed? | `encoder.Hub.start()` on connect, `schedule_idle()` 12 s after the last one |

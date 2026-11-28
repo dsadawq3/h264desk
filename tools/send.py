@@ -37,17 +37,17 @@ async def main() -> int:
     args = ap.parse_args()
 
     cfg = load()
-    base = f"http://127.0.0.1:{cfg['port']}/{cfg['path']}"
-    token = cfg["token"]
+    root = f"127.0.0.1:{cfg['port']}/{cfg['path']}/{cfg['token']}"
+    cookie = aiohttp.CookieJar(unsafe=True)
 
-    async with aiohttp.ClientSession() as s:
+    async with aiohttp.ClientSession(cookie_jar=cookie) as s:
         if args.health:
-            async with s.get(f"{base}/health?k={token}") as r:
+            async with s.get(f"http://{root}/health") as r:
                 print(await r.text())
             return 0
 
-        async with s.ws_connect(f"ws://127.0.0.1:{cfg['port']}/{cfg['path']}/ws?k={token}",
-                                max_msg_size=0) as ws:
+        await s.get(f"http://{root}/")            # trades the token for a cookie
+        async with s.ws_connect(f"ws://{root}/ws", max_msg_size=0) as ws:
             await ws.receive(timeout=5)
             steps: list[dict] = []
             if args.text:

@@ -63,24 +63,28 @@ async def dispatcher(request: web.Request) -> web.StreamResponse:
     if AUTH.banned_now(ip):
         raise web.HTTPTooManyRequests()
     rest = request.path[len(prefix):].strip("/")
-    key = request.query.get("k")
-    cookie = request.cookies.get(COOKIE)
 
-    if key is not None:
-        if not same(key, CFG["token"]):
-            AUTH.fail(ip)
-            raise web.HTTPForbidden()
-        # First visit with the key: leave a cookie, then drop the key out of the
-        # address bar (history, Referer, screenshots).
+    # The token is the first segment after the secret: /<path>/<token>/...
+    # A link is therefore self-contained and still has no query string.
+    head, _, tail = rest.partition("/")
+    carried = same(head, CFG["token"]) if head else False
+    if carried:
+        rest = tail
+
+    cookie_ok = same(request.cookies.get(COOKIE), cookie_value())
+    if not (carried or cookie_ok):
+        AUTH.fail(ip)
+        raise web.HTTPForbidden()
+
+    if carried:
+        # Trade the token in the path for a cookie and get it out of the
+        # address bar, history and Referer.
         resp = (web.HTTPFound(prefix + "/") if rest in ("", "index.html")
                 else await serve(request, rest))
         resp.set_cookie(COOKIE, cookie_value(), max_age=86400 * 365,
                         httponly=True, samesite="Lax")
         return resp
 
-    if not same(cookie, cookie_value()):
-        AUTH.fail(ip)
-        raise web.HTTPForbidden()
     return await serve(request, rest)
 
 

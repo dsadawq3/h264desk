@@ -21,7 +21,7 @@ class Tunnel:
 
     def link(self) -> str:
         base = self.url or f"http://127.0.0.1:{CFG['port']}"
-        return f"{base}/{CFG['path']}/?k={CFG['token']}"
+        return f"{base}/{CFG['path']}/{CFG['token']}/"
 
     def publish(self) -> None:
         url = self.link()
