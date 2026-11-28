@@ -33,6 +33,8 @@ async def main() -> int:
     ap.add_argument("--key", type=lambda v: int(v, 0))
     ap.add_argument("--combo", nargs="+", type=lambda v: int(v, 0))
     ap.add_argument("--click", nargs=2, type=int)
+    ap.add_argument("--tap", nargs=2, type=int)
+    ap.add_argument("--hold", nargs=3, type=int, metavar=("X", "Y", "MS"))
     ap.add_argument("--health", action="store_true")
     args = ap.parse_args()
 
@@ -59,12 +61,23 @@ async def main() -> int:
             if args.click:
                 x, y = args.click
                 steps += [{"t": "m", "x": x, "y": y}, {"t": "click", "b": "l"}]
+            if args.tap:
+                x, y = args.tap
+                steps += [{"t": "d", "x": x, "y": y}, {"t": "u", "x": x, "y": y}]
+            if args.hold:
+                x, y, ms = args.hold
+                steps += [{"t": "d", "x": x, "y": y},
+                          {"__sleep__": ms / 1000.0},
+                          {"t": "u", "x": x, "y": y}]
             if not steps:
                 print("nothing to send, see --help", file=sys.stderr)
                 return 2
             for msg in steps:
+                if "__sleep__" in msg:
+                    await asyncio.sleep(msg["__sleep__"])
+                    continue
                 await ws.send_str(json.dumps(msg))
-                await asyncio.sleep(0.25)
+                await asyncio.sleep(0.08)
             print(f"sent {len(steps)} message(s)")
     return 0
 

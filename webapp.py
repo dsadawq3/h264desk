@@ -11,6 +11,7 @@ from aiohttp import WSMsgType, web
 
 import hooks
 import win32 as w32
+from input import ENGINE
 from access import AUTH, COOKIE, cookie_value, same
 from encoder import HUB
 from settings import CFG, PRESETS, ROOT
@@ -40,6 +41,7 @@ async def serve(request: web.Request, rest: str) -> web.StreamResponse:
                                   "encoding": bool(HUB.task and not HUB.task.done()),
                                   "gop": len(HUB.gop), "tunnel": TUNNEL.url,
                                   "focus": hooks.FG.title, "human": hooks.HUMAN.busy,
+                                  "model": ENGINE.model.snapshot(),
                                   **HUB.info()})
     elif rest.startswith("static/"):
         path = (ROOT / "static" / rest[7:]).resolve()
@@ -120,8 +122,13 @@ class Gate:
 
 def apply(msg: dict, gate: Gate, ws: web.WebSocketResponse) -> None:
     t = msg.get("t")
-    if t == "m":
-        INPUT.move(int(msg["x"]), int(msg["y"]))
+    # Raw pointer events: the PC decides what they mean (see input.py).
+    if t == "d":
+        ENGINE.down(int(msg["x"]), int(msg["y"]), float(msg.get("s", 0) or 0))
+    elif t == "u":
+        ENGINE.up(int(msg["x"]), int(msg["y"]))
+    elif t == "m":
+        ENGINE.move(int(msg["x"]), int(msg["y"]))
     elif t == "click":
         button = str(msg.get("b", "l"))
         if gate.click_allowed(button, hooks.CUR.x, hooks.CUR.y):
@@ -133,7 +140,7 @@ def apply(msg: dict, gate: Gate, ws: web.WebSocketResponse) -> None:
             w32.activate_under(hooks.CUR.x, hooks.CUR.y)
         INPUT.button(button, down)
     elif t == "w":
-        INPUT.wheel(int(msg.get("dy", 0)), int(msg.get("dx", 0)))
+        ENGINE.scroll(int(msg.get("dy", 0)), int(msg.get("dx", 0)))
     elif t == "t":
         INPUT.text(str(msg.get("s", "")))
     elif t == "kk":

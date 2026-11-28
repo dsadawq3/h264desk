@@ -11,5 +11,6 @@
   "tunnel_mode": "quick",
   "tunnel_name": "",
   "tunnel_hostname": "",
-  "idle_stop": 12
+  "idle_stop": 12,
+  "input_trace": false
 }

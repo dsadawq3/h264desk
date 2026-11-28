@@ -1,28 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Touch and mouse gestures on the video area.
-//
-// One finger is always the pointer. Two fingers scroll (zoomed out) or pan with
-// inertia (zoomed in). Pinch zooms around the midpoint, a short two-finger tap
-// sends Esc, long press is right click, second tap held is press-and-drag.
+// Touch on the video area. The phone only reports what the finger does:
+// down, move, up, wheel. What that means (tap, drag, right click, double click)
+// is decided on the PC in input.py — no gesture timers here, nothing to keep
+// waking this device up.
 
-import { st, toDesk, cursorTo, setZoom, zoomAbout, clampPan, applyTransform } from './state.js';
+import { st, toDesk, cursorTo, setZoom, zoomAbout, clampPan, applyTransform, canvas } from './state.js';
 import { send } from './net.js';
 import * as ui from './ui.js';
 
 const stage = document.getElementById('stage');
-const canvas = document.getElementById('scr');
 
 const g = {
   mode: '', pinch0: 0, pinching: false, lastD: 0, lastMid: { x: 0, y: 0 },
-  startX: 0, startY: 0, moved: false, t0: 0, lp: null, dblTimer: null,
-  longPressed: false, dbl: false, lastTap: 0, lastTapX: 0, lastTapY: 0,
-  accX: 0, accY: 0, dragging: false,
-  multiT0: 0, multiMoved: false, multiStart: 0,
+  accX: 0, accY: 0, multiT0: 0, multiMoved: false, multiStart: 0,
 };
 
 let panVel = { x: 0, y: 0 };
 let movePending = null;
 let moveQueued = false;
+
+const wake = () => window.dispatchEvent(new Event('h264desk-wake'));
 
 function sendMove(clientX, clientY) {
   const [x, y] = toDesk(clientX, clientY);
@@ -39,58 +36,30 @@ function sendMove(clientX, clientY) {
       }
     });
   }
+  wake();
 }
 
-function tap(clientX, clientY, button = 'l') {
-  if (!st.everFrame) { ui.toast(ui.t('no_frame')); return; }
-  const [x, y] = toDesk(clientX, clientY);
-  cursorTo(x, y);
-  send({ t: 'm', x, y });
-  send({ t: 'click', b: button });
-}
-
-function clearTimers() {
-  if (g.lp) { clearTimeout(g.lp); g.lp = null; }
-  if (g.dblTimer) { clearTimeout(g.dblTimer); g.dblTimer = null; }
+/** Desktop pixels per finger pixel: the PC needs it to judge a drag. */
+function pxScale() {
+  const r = canvas.getBoundingClientRect();
+  return r.width ? +(st.W / r.width).toFixed(3) : 1;
 }
 
 function onStart(e) {
   e.preventDefault();
-  clearTimers();
-  panVel = { x: 0, y: 0 };
+  wake();
 
   if (e.touches.length === 1) {
     const t = e.touches[0];
-    const now = performance.now();
     g.mode = 'single';
-    g.startX = t.clientX; g.startY = t.clientY;
-    g.t0 = now;
-    g.moved = false; g.longPressed = false;
-    g.dbl = (now - g.lastTap < 340) && Math.hypot(t.clientX - g.lastTapX, t.clientY - g.lastTapY) < 46;
-
     if (st.dragArmed) {
-      send({ t: 'c', b: 'l', d: 1 });
-      g.dragging = true; g.moved = true;
+      send({ t: 'c', b: 'l', d: 1 });    // the armed button holds the drag open
       sendMove(t.clientX, t.clientY);
       return;
     }
-    if (g.dbl) {
-      g.dblTimer = setTimeout(() => {
-        if (!g.moved && g.mode === 'single') {
-          send({ t: 'c', b: 'l', d: 1 });
-          g.dragging = true; g.moved = true;
-          navigator.vibrate?.(12);
-        }
-      }, 170);
-      return;
-    }
-    g.lp = setTimeout(() => {
-      if (g.moved || g.mode !== 'single') return;
-      g.longPressed = true;
-      tap(g.startX, g.startY, 'r');
-      navigator.vibrate?.(18);
-    }, 520);
-    sendMove(t.clientX, t.clientY);
+    const [dx, dy] = toDesk(t.clientX, t.clientY);
+    send({ t: 'd', x: dx, y: dy, s: pxScale() });
+    cursorTo(...toDesk(t.clientX, t.clientY));
     return;
   }
 
@@ -111,13 +80,10 @@ function onStart(e) {
 
 function onMove(e) {
   e.preventDefault();
+  wake();
 
   if (e.touches.length === 1 && g.mode === 'single') {
     const t = e.touches[0];
-    if (Math.hypot(t.clientX - g.startX, t.clientY - g.startY) > 9) {
-      g.moved = true;
-      clearTimers();
-    }
     sendMove(t.clientX, t.clientY);
     return;
   }
@@ -162,7 +128,7 @@ function onMove(e) {
 
 function onEnd(e) {
   e.preventDefault();
-  clearTimers();
+  wake();
 
   if (g.mode === 'multi') {
     if (!g.multiMoved && !g.pinching && performance.now() - g.multiT0 < 260) {
@@ -173,35 +139,33 @@ function onEnd(e) {
   }
 
   if (g.mode === 'single') {
-    if (g.dragging) {
+    if (st.dragArmed) {
       send({ t: 'c', b: 'l', d: 0 });
-      g.dragging = false;
-    } else if (!g.moved && !g.longPressed && performance.now() - g.t0 < 520) {
-      tap(g.startX, g.startY);
-      g.lastTap = performance.now();
-      g.lastTapX = g.startX;
-      g.lastTapY = g.startY;
+    } else if (e.changedTouches.length) {
+      const t = e.changedTouches[0];
+      const [x, y] = toDesk(t.clientX, t.clientY);
+      send({ t: 'u', x, y });
     }
   }
   if (e.touches.length === 0) { g.mode = ''; g.pinching = false; }
 }
 
 function onCancel() {
-  clearTimers();
-  if (g.dragging) { send({ t: 'c', b: 'l', d: 0 }); g.dragging = false; }
+  if (st.dragArmed) send({ t: 'c', b: 'l', d: 0 });
   g.mode = ''; g.pinching = false; g.multiMoved = false;
 }
 
-/** Inertia after a two-finger flick; called from the main loop. */
+/** Inertia after a two-finger flick; returns true while it is still moving. */
 export function coast() {
-  if (g.mode === 'multi') return;
-  if (Math.abs(panVel.x) < 0.4 && Math.abs(panVel.y) < 0.4) return;
+  if (g.mode === 'multi') return false;
+  if (Math.abs(panVel.x) < 0.4 && Math.abs(panVel.y) < 0.4) return false;
   st.panX += panVel.x;
   st.panY += panVel.y;
   panVel.x *= 0.90;
   panVel.y *= 0.90;
   clampPan();
   applyTransform();
+  return true;
 }
 
 export function attach() {
@@ -210,17 +174,19 @@ export function attach() {
   stage.addEventListener('touchend', onEnd, { passive: false });
   stage.addEventListener('touchcancel', onCancel, { passive: false });
 
-  // desktop browsers: real mouse
+  // desktop browsers: a real mouse, same raw events
   stage.addEventListener('mousemove', (e) => sendMove(e.clientX, e.clientY));
   stage.addEventListener('mousedown', (e) => {
     e.preventDefault();
-    sendMove(e.clientX, e.clientY);
-    const b = e.button === 2 ? 'r' : e.button === 1 ? 'm' : 'l';
-    send({ t: 'c', b, d: 1 });
+    wake();
+    if (st.dragArmed) { send({ t: 'c', b: 'l', d: 1 }); return; }
+    const [x, y] = toDesk(e.clientX, e.clientY);
+    send({ t: 'd', x, y, s: pxScale() });
   });
   stage.addEventListener('mouseup', (e) => {
-    const b = e.button === 2 ? 'r' : e.button === 1 ? 'm' : 'l';
-    send({ t: 'c', b, d: 0 });
+    if (st.dragArmed) { send({ t: 'c', b: 'l', d: 0 }); return; }
+    const [x, y] = toDesk(e.clientX, e.clientY);
+    send({ t: 'u', x, y });
   });
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();

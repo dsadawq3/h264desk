@@ -44,14 +44,40 @@ function onJson(msg) {
   if (msg.t === 'clipok') { ui.toast(window.t(msg.ok ? 'pasted' : 'clip_busy')); }
 }
 
-function loop() {
-  cursor.smooth();
-  gestures.coast();
-  cursor.render();
+// Frames run only while something actually changes. An idle phone sits at zero
+// wakeups instead of 60 rAF calls per second, which is most of the battery.
+let running = false;
+let rendered = 0;
+let lastFrame = 0;
+const MIN_DT = 1000 / 60;      // a 180 Hz display must not cost 180 redraws
 
-  const now = performance.now();
-  const dt = (now - st.lastStat) / 1000;
-  if (dt > 0.5) {
+function frame(ts = 0) {
+  if (ts - lastFrame < MIN_DT - 1) {   // too early: cheap re-arm, no work
+    requestAnimationFrame(frame);
+    return;
+  }
+  lastFrame = ts;
+  const cursorBusy = cursor.smooth();
+  const panBusy = gestures.coast();
+  cursor.render();
+  rendered++;
+  if (cursorBusy || panBusy || st.curDirty) {
+    requestAnimationFrame(frame);
+  } else {
+    running = false;
+  }
+}
+
+export function wake() {
+  if (running) return;
+  running = true;
+  requestAnimationFrame(frame);
+}
+
+function startStats() {
+  setInterval(() => {
+    const now = performance.now();
+    const dt = (now - st.lastStat) / 1000;
     const fps = Math.round(st.frames / dt);
     st.frames = 0;
     st.lastStat = now;
@@ -61,8 +87,7 @@ function loop() {
         `${st.W}×${st.H} · ${fps} fps · ${Math.round(st.zoom * 100)}%`;
     }
     if (live && st.everFrame && fps === 0) ui.showStat(window.t('stalled'), true);
-  }
-  requestAnimationFrame(loop);
+  }, 500);
 }
 
 async function main() {
@@ -129,7 +154,11 @@ async function main() {
     }
   } catch (_) { /* private mode */ }
 
-  requestAnimationFrame(loop);
+  // small hook for tests: how often the loop actually runs
+  window.__h264desk = { running: () => running, rendered: () => rendered };
+  addEventListener('h264desk-wake', wake);
+  wake();
+  startStats();
   net.connect();
 }
 

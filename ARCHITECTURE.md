@@ -7,9 +7,9 @@ read any file and only look one level down.
                     server.py
         entry point, main loop, rotation wiring
                  │
-     ┌───────────┼────────────┬─────────────┐
-     ▼           ▼            ▼             ▼
- webapp.py   encoder.py   tunnel.py    access.py
+     ┌───────────┼────────────┬─────────────┬────────────┐
+     ▼           ▼            ▼             ▼            ▼
+ webapp.py   encoder.py   tunnel.py    access.py    input.py
  routes, WS  ffmpeg+GOP   cloudflared  path, cookie, bans
      │           │            │             │
      ├───────────┴────────────┴─────────────┤

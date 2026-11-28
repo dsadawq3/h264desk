@@ -111,6 +111,27 @@ Nothing is written outside the project folder and the task list. To remove:
 
 Interface languages: русский, English, 中文 — picked from the phone, switchable in ⚙.
 
+## Input decisions
+
+The phone sends raw JSON — `{"t":"d"|"m"|"u","x":..,"y":..,"s":scale}` — and
+nothing else: no timers, no gesture bookkeeping. The PC decides what happened,
+and the thresholds are learned instead of written down:
+
+| decision | rule |
+|---|---|
+| tap | duration ~ N(mu, sd) and drift inside the measured finger noise |
+| drag | drift > mu + 3 sd of that noise (in finger pixels, not screen pixels) |
+| hold → right click | the point where `P(hold|t)` overtakes `P(tap|t)`, clamped to 500–900 ms |
+
+Both Gaussians are updated after every confirmed tap, so a person who taps in
+60 ms and a person who taps in 200 ms end up with different boundaries.
+
+```text
+/health                           -> "model": {"tap_ms":110,"tap_sd":53,"drift_px":2.0,"drag_px":6.9,"hold_ms":500}
+input_trace: true                 -> input_trace.jsonl, one decision per line
+tools/input_sim.py                -> scripted stream, dry run, mouse untouched
+```
+
 ## Encoders
 
 `encoder` in `config.json`. `auto` walks the list and keeps the first encoder that
@@ -201,6 +222,7 @@ Everything lives under a secret path, `https://host/<20 hex>/<32 hex>/`. `GET /`
 | `tunnel` | `true` | `false` keeps it LAN-only |
 | `tunnel_mode` | `quick` | `quick` or `named` |
 | `idle_stop` | `12` | seconds before the encoder stops with no viewers |
+| `input_trace` | `false` | write every input decision to `input_trace.jsonl` |
 
 </details>
 

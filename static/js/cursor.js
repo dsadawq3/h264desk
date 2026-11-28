@@ -35,13 +35,16 @@ function setShape(name) {
 export function fromServer(x, y, shape, visible) {
   if (performance.now() < st.localMoveUntil) return;   // the finger wins
   st.want.x = x; st.want.y = y; st.want.s = shape || 'arrow'; st.want.v = !!visible;
+  window.dispatchEvent(new Event('h264desk-wake'));
 }
 
 /** Ease toward the target; the finger path snaps instead (see state.cursorTo). */
+/** Returns true while the cursor is still easing, so the frame loop can stop. */
 export function smooth() {
-  if (performance.now() < st.localMoveUntil) return;
+  if (performance.now() < st.localMoveUntil) return false;
   const dx = st.want.x - st.draw.x;
   const dy = st.want.y - st.draw.y;
+  let busy = false;
   if (dx * dx + dy * dy < 0.6) {
     if (st.draw.x !== st.want.x || st.draw.y !== st.want.y) {
       st.draw.x = st.want.x; st.draw.y = st.want.y; st.curDirty = true;
@@ -50,10 +53,12 @@ export function smooth() {
     st.draw.x += dx * 0.42;
     st.draw.y += dy * 0.42;
     st.curDirty = true;
+    busy = true;
   }
   if (st.draw.s !== st.want.s || st.draw.v !== st.want.v) {
     st.draw.s = st.want.s; st.draw.v = st.want.v; st.curDirty = true;
   }
+  return busy;
 }
 
 export function render() {
