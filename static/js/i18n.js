@@ -6,7 +6,7 @@ const I18N = {
     keyboard: 'клавиатура', zoom: 'масштаб', hold: 'держать ЛКМ', rclick: 'правый клик', rclick_short: 'ПКМ',
     more: 'ещё', settings: 'настройки', close: 'закрыть', panel: 'панель',
     screen: 'Экран', quality: 'Качество', language: 'Язык',
-    paste_phone: '📋 вставить текст с телефона', get_clip: '📤 забрать буфер с ПК',
+    paste_phone: 'вставить текст с телефона', get_clip: 'забрать буфер с ПК',
     fit: 'весь экран', source: 'исходники · AGPL-3.0', tap_hint: 'тап — клик · 2 пальца — скролл/зум · полоска снизу — панель',
     no_frame: 'ещё нет картинки — ждём кадр', hold_on: 'ЛКМ зажата — тащи пальцем',
     hold_off: 'ЛКМ отпущена', monitor: 'экран', hd: 'HD 1080p', eco: 'Eco 720p',
@@ -20,7 +20,7 @@ const I18N = {
     keyboard: 'keyboard', zoom: 'zoom', hold: 'hold left button', rclick: 'right click', rclick_short: 'RMB',
     more: 'more', settings: 'settings', close: 'close', panel: 'panel',
     screen: 'Screen', quality: 'Quality', language: 'Lang',
-    paste_phone: '📋 paste text from phone', get_clip: '📤 grab desktop clipboard',
+    paste_phone: 'paste text from phone', get_clip: 'grab desktop clipboard',
     fit: 'fit screen', source: 'source · AGPL-3.0', tap_hint: 'tap — click · two fingers — scroll/zoom · bottom strip — panel',
     no_frame: 'no picture yet — waiting for a frame', hold_on: 'left button held — drag with your finger',
     hold_off: 'left button released', monitor: 'screen', hd: 'HD 1080p', eco: 'Eco 720p',
@@ -34,7 +34,7 @@ const I18N = {
     keyboard: '键盘', zoom: '缩放', hold: '按住左键', rclick: '右键', rclick_short: '右键',
     more: '更多', settings: '设置', close: '关闭', panel: '面板',
     screen: '屏幕', quality: '画质', language: '语言',
-    paste_phone: '📋 从手机粘贴文本', get_clip: '📤 取回电脑剪贴板',
+    paste_phone: '从手机粘贴文本', get_clip: '取回电脑剪贴板',
     fit: '适应屏幕', source: '源码 · AGPL-3.0', tap_hint: '点按 = 单击 · 双指 = 滚动/缩放 · 底部横条 = 面板',
     no_frame: '还没有画面，等待第一帧', hold_on: '左键已按住 — 用手指拖动',
     hold_off: '左键已松开', monitor: '屏幕', hd: 'HD 1080p', eco: 'Eco 720p',
@@ -91,3 +91,9 @@ function setLang(lang) {
   applyI18n();
   if (typeof onLangChanged === 'function') onLangChanged();
 }
+
+// The UI modules call these through window.*, so the language can also be
+// switched from the console or a test without importing anything.
+window.t = t;
+window.applyI18n = applyI18n;
+window.setLang = setLang;

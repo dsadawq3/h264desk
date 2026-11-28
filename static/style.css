@@ -214,8 +214,6 @@ html, body {
   padding: 0 2px 2px;
   color: var(--dim);
   font-size: var(--fs-small);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 #sheet .head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sheet .head button {

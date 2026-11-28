@@ -23,11 +23,11 @@
       <button data-act="kb" data-i18n-aria="keyboard">⌨</button>
       <button data-act="zoom" data-i18n-aria="zoom" data-i18n-title="zoom">100%</button>
       <button data-act="drag" data-i18n-aria="hold">✥</button>
-      <button data-act="rclick" data-i18n="rclick_short" data-i18n-aria="rclick">ПКМ</button>
-      <button data-act="more" data-i18n-aria="more">⋯</button>
+      <button data-act="more" data-i18n-aria="more">…</button>
       <button data-act="gear" data-i18n-aria="settings">⚙</button>
     </div>
     <div class="row extra">
+      <button data-act="rclick" data-i18n="rclick_short">ПКМ</button>
       <button data-act="esc">Esc</button>
       <button data-act="tab">Tab</button>
       <button data-act="enter">⏎</button>
@@ -63,10 +63,10 @@
       <button data-lang="zh">中文</button>
     </div>
     <div class="grp">
-      <button id="clip-in" class="wide" data-i18n="paste_phone">📋 вставить текст с телефона</button>
+      <button id="clip-in" class="wide" data-i18n="paste_phone">вставить текст с телефона</button>
     </div>
     <div class="grp">
-      <button id="clip-out" class="wrap" data-i18n="get_clip">📤 забрать буфер с ПК</button>
+      <button id="clip-out" class="wrap" data-i18n="get_clip">забрать буфер с ПК</button>
       <button id="zoom-reset" class="wrap" data-i18n="fit">весь экран</button>
     </div>
     <div class="foot">
@@ -77,7 +77,7 @@
   <textarea id="kb" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="input"></textarea>
   <div id="stat"></div>
   <div id="toast"></div>
-  <script src="static/i18n.js"></script>
-  <script src="static/app.js"></script>
+  <script src="static/js/i18n.js"></script>
+  <script type="module" src="static/js/main.js"></script>
 </body>
 </html>

@@ -1,16 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Thin, boring Win32 layer: only what h264desk needs.
+"""Win32 calls used by h264desk: SendInput, focus helpers, clipboard, DPI.
 
-Everything here is one-screen obvious: input injection, the low-level mouse hook,
-the clipboard and DPI awareness. No business logic, so the server stays readable.
+Hooks live in hooks.py, because they are event driven; this module is only
+"call a function, get a result".
 """
 
 from __future__ import annotations
 
 import ctypes
 import sys
-import threading
-import time
 from ctypes import wintypes as w
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -18,7 +16,6 @@ kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
 ULONG_PTR = ctypes.c_ulonglong if ctypes.sizeof(ctypes.c_void_p) == 8 else ctypes.c_ulong
 
-# mouse
 INPUT_MOUSE, INPUT_KEYBOARD = 0, 1
 MOVE, LDOWN, LUP = 0x0001, 0x0002, 0x0004
 RDOWN, RUP, MDOWN, MUP = 0x0008, 0x0010, 0x0020, 0x0040
@@ -27,8 +24,15 @@ KEYUP, UNICODE = 0x0002, 0x0004
 
 VX, VY, VW, VH = 76, 77, 78, 79          # SM_{X,Y}VIRTUALSCREEN, SM_C{V,H}VIRTUALSCREEN
 CURSOR_SHOWING = 0x0001
-WH_MOUSE_LL = 14
 CF_UNICODETEXT, GMEM_MOVEABLE = 13, 0x0002
+
+# OCR_* cursor ids -> the names the client knows
+SHAPES = {
+    32512: "arrow", 32513: "ibeam", 32514: "wait", 32515: "cross", 32516: "up",
+    32640: "size", 32641: "icon", 32642: "nwse", 32643: "nesw", 32644: "ew",
+    32645: "ns", 32646: "move", 32648: "no", 32649: "hand", 32650: "progress",
+    32651: "help",
+}
 
 
 class MOUSEINPUT(ctypes.Structure):
@@ -163,100 +167,6 @@ def activate_under(x: int, y: int) -> None:
     send(_key(0x12, False), _key(0x12, True))           # bare Alt releases the lock
     user32.SetForegroundWindow(root)
 
-
-# --------------------------------------------------------------------------- #
-# cursor: WH_MOUSE_LL hook keeps position and shape without polling the screen
-# --------------------------------------------------------------------------- #
-
-SHAPES = {
-    32512: "arrow", 32513: "ibeam", 32514: "wait", 32515: "cross", 32516: "up",
-    32640: "size", 32641: "icon", 32642: "nwse", 32643: "nesw", 32644: "ew",
-    32645: "ns", 32646: "move", 32648: "no", 32649: "hand", 32650: "progress",
-    32651: "help",
-}
-
-
-class Cursor:
-    HIDE_DELAY = 0.35
-
-    def __init__(self) -> None:
-        self.x = self.y = 0
-        self.shape = "arrow"
-        self.visible = True
-        self._hidden_at: float | None = None
-        self._shape_at = 0.0
-        self._by_handle = {}
-        for ident, name in SHAPES.items():
-            handle = user32.LoadCursorW(None, ctypes.cast(ident, w.LPCWSTR))
-            if handle:
-                self._by_handle[int(handle)] = name
-
-    def sync(self) -> None:
-        info = CURSORINFO()
-        info.cbSize = ctypes.sizeof(CURSORINFO)
-        if not user32.GetCursorInfo(ctypes.byref(info)):
-            return
-        self.x, self.y = info.ptScreenPos.x, info.ptScreenPos.y
-        now = time.monotonic()
-        # Windows blinks the pointer while typing; only a sustained hide counts,
-        # otherwise the drawn cursor flickers on the phone.
-        if info.flags & CURSOR_SHOWING:
-            self._hidden_at = None
-            self.visible = True
-        elif self._hidden_at is None:
-            self._hidden_at = now
-        elif now - self._hidden_at > self.HIDE_DELAY:
-            self.visible = False
-        if now - self._shape_at > 0.1:
-            self._shape_at = now
-            self.shape = self._by_handle.get(int(info.hCursor or 0), self.shape)
-
-
-CUR = Cursor()
-HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, w.WPARAM, w.LPARAM)
-
-user32.SetWindowsHookExW.argtypes = (ctypes.c_int, HOOKPROC, w.HMODULE, w.DWORD)
-user32.SetWindowsHookExW.restype = w.HANDLE
-user32.CallNextHookEx.argtypes = (w.HANDLE, ctypes.c_int, w.WPARAM, w.LPARAM)
-user32.CallNextHookEx.restype = ctypes.c_ssize_t
-user32.GetMessageW.argtypes = (ctypes.POINTER(w.MSG), w.HWND, w.UINT, w.UINT)
-user32.TranslateMessage.argtypes = (ctypes.POINTER(w.MSG),)
-user32.DispatchMessageW.argtypes = (ctypes.POINTER(w.MSG),)
-user32.DispatchMessageW.restype = ctypes.c_ssize_t
-
-_BUTTONS = {0x0201, 0x0202, 0x0204, 0x0205, 0x020A, 0x020E}
-
-
-@HOOKPROC
-def _hook(n_code, w_param, l_param):  # noqa: ANN001
-    if n_code >= 0:
-        try:
-            pt = ctypes.cast(l_param, ctypes.POINTER(MSLLHOOKSTRUCT)).contents.pt
-            CUR.x, CUR.y = int(pt.x), int(pt.y)
-            if w_param in _BUTTONS:
-                CUR.sync()
-        except Exception:  # noqa: BLE001
-            pass
-    return user32.CallNextHookEx(None, n_code, w_param, l_param)
-
-
-def start_hook() -> None:
-    def run() -> None:
-        if not user32.SetWindowsHookExW(WH_MOUSE_LL, _hook, None, 0):
-            print(f"[hook] install failed, err={ctypes.get_last_error()}", file=sys.stderr)
-            return
-        print("[hook] WH_MOUSE_LL up", flush=True)
-        msg = w.MSG()
-        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
-            user32.TranslateMessage(ctypes.byref(msg))
-            user32.DispatchMessageW(ctypes.byref(msg))
-
-    threading.Thread(target=run, name="mouse-hook", daemon=True).start()
-
-
-# --------------------------------------------------------------------------- #
-# clipboard
-# --------------------------------------------------------------------------- #
 
 kernel32.GlobalAlloc.argtypes = (w.UINT, ctypes.c_size_t)
 kernel32.GlobalAlloc.restype = w.HGLOBAL
