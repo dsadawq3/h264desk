@@ -1,0 +1,28 @@
+# --- secrets: NEVER commit these -------------------------------------------
+# config.json holds the live access token and the secret URL path
+config.json
+current_url.txt
+url_history.log
+server.log
+*.log
+
+# --- binaries and build artifacts ------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+cloudflared.exe
+ffmpeg.exe
+*.msi
+*.zip
+*.exe
+
+# --- scratch --------------------------------------------------------------
+*.png
+/docs/
+*.jpg
+*.mp4
+_test_*.py
+.DS_Store
+Thumbs.db
+desktop.ini

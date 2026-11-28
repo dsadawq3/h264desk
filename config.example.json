@@ -1,0 +1,14 @@
+{
+  "port": 8099,
+  "path": "CHANGE_ME_20_HEX_CHARS",
+  "token": "CHANGE_ME_32_HEX_CHARS",
+  "ffmpeg": "ffmpeg",
+  "cloudflared": "cloudflared.exe",
+  "monitor": 0,
+  "fps": 30,
+  "bitrate": "6M",
+  "preset": "hd",
+  "encoder": "amf",
+  "tunnel": true,
+  "idle_stop": 12
+}

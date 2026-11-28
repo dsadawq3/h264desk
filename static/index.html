@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>remote</title>
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="scr"></canvas>
+    <div id="cur"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M2 2 L2 20 L7 15.5 L10.5 22 L13.5 20.5 L10 14 L17 14 Z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+    <div id="zoomhud">100%</div>
+    <div id="boot"><div class="sp"></div><span>подключение…</span></div>
+  </div>
+
+  <div id="tools">
+    <div class="row">
+      <button data-act="kb" aria-label="клавиатура">⌨</button>
+      <button data-act="zoom" aria-label="масштаб">100%</button>
+      <button data-act="drag" aria-label="держать ЛКМ">✥</button>
+      <button data-act="rclick" aria-label="правый клик">ПКМ</button>
+      <button data-act="more" aria-label="ещё">⋯</button>
+      <button data-act="gear" aria-label="настройки">⚙</button>
+    </div>
+    <div class="row extra">
+      <button data-act="esc">Esc</button>
+      <button data-act="tab">Tab</button>
+      <button data-act="enter">⏎</button>
+      <button data-act="backspace">⌫</button>
+      <button data-act="ctrl" data-mod="ctrl">Ctrl</button>
+      <button data-act="alt" data-mod="alt">Alt</button>
+      <button data-act="shift" data-mod="shift">⇧</button>
+      <button data-act="win" data-mod="win">⊞</button>
+    </div>
+  </div>
+
+  <div id="handle" role="button" aria-label="панель"><span class="pill"></span></div>
+
+  <div id="sheet" class="hidden">
+    <div class="head">
+      <span>настройки</span>
+      <button id="sheet-close" aria-label="закрыть">✕</button>
+    </div>
+    <div class="grp">
+      <span class="lbl">Экран</span>
+      <button data-set="monitor" data-v="0" class="on">1</button>
+      <button data-set="monitor" data-v="1">2</button>
+    </div>
+    <div class="grp">
+      <span class="lbl">Качество</span>
+      <button data-set="preset" data-v="hd" class="on">HD</button>
+      <button data-set="preset" data-v="eco">Eco</button>
+    </div>
+    <div class="grp">
+      <button id="clip-in" class="wide">📋 вставить текст с телефона</button>
+    </div>
+    <div class="grp">
+      <button id="clip-out">📤 забрать буфер с ПК</button>
+      <button id="zoom-reset">весь экран</button>
+    </div>
+    <div class="foot">
+      <a href="https://github.com/dsadawq3/h264desk" target="_blank" rel="noopener">исходники · AGPL-3.0</a>
+    </div>
+  </div>
+
+  <textarea id="kb" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="ввод"></textarea>
+  <div id="stat"></div>
+  <div id="toast"></div>
+  <script src="static/app.js"></script>
+</body>
+</html>
