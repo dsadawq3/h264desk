@@ -31,6 +31,8 @@ from settings import CFG, ROOT
 PRIOR_TAP = 0.80           # most presses are taps
 PRIOR_HOLD = 0.12
 PRIOR_DRAG = 0.35          # given a movement, how often it is a drag
+SWIPE_MS = 180             # a flick younger than this scrolls instead of dragging
+SCROLL_PX = 40             # finger pixels per wheel notch
 
 
 def _log_n(x: float, mu: float, var: float) -> float:
@@ -126,6 +128,9 @@ class Engine:
         self.path = ROOT / "input_trace.jsonl"
         self.scale = 1.0            # desktop px per finger px, sent by the client
         self.press: tuple[int, int, float] | None = None
+        self.swiping = False        # a quick flick scrolls, it does not select
+        self.scroll_acc = 0.0
+        self._last_steps = 0
         self.dragging = False
         self.hold_fired = False
         self.timer = None
@@ -167,24 +172,63 @@ class Engine:
         if self.last_arrival:
             self.sample_ms = 0.9 * self.sample_ms + 0.1 * (now - self.last_arrival) * 1000
         self.last_arrival = now
-        # spend SendInput only as fast as the finger actually produces samples
+
+        # 1) a swipe in progress: translate the finger into wheel steps
+        if self.swiping and self.press:
+            px, py, started = self.press
+            self._scroll_by(y - py)
+            self.press = (x, y, started)
+            self._log({"t": "m", "x": x, "y": y}, "scroll", f"{self._last_steps:+d}")
+            return
+
+        # 2) a press that has not become anything yet
+        if self.press and not self.dragging and not self.hold_fired:
+            px, py, started = self.press
+            dxd, dyd = x - px, y - py
+            moved = max(abs(dxd), abs(dyd)) / self.scale
+            if moved > self.model.drag_px():
+                age = now - started
+                if age < SWIPE_MS / 1000.0 and abs(dyd) > abs(dxd) * 1.4:
+                    # quick and mostly vertical: scroll the content, do not
+                    # drag a selection across it
+                    self.swiping = True
+                    self.scroll_acc = 0.0
+                    self._scroll_by(dyd)
+                    self._log({"t": "m", "x": x, "y": y}, "swipe",
+                              f"{moved:.1f}px in {age * 1000:.0f}ms")
+                else:
+                    self._do(self.input.button, "l", True)
+                    self.dragging = True
+                    self._log({"t": "m", "x": x, "y": y}, "drag-start",
+                              f">{self.model.drag_px():.0f}px")
+                    self._do(self.input.move, x, y)
+                self.press = (x, y, started)
+                return
+
+        # 3) plain movement, rate limited to what the finger actually produces
         cap = min(self.MOVE_HZ_MAX, max(60.0, 1000.0 / max(self.sample_ms, 1.0) * 1.2))
         if now - self.last_move < 1.0 / cap:
             return
         self.last_move = now
-
-        if self.press and not self.dragging and not self.hold_fired:
-            px, py, _ = self.press
-            # thresholds are in finger pixels; the desktop is scaled up
-            if max(abs(x - px), abs(y - py)) / self.scale > self.model.drag_px():
-                self._do(self.input.button, "l", True)
-                self.dragging = True
-                self._log({"t": "m", "x": x, "y": y}, "drag-start",
-                          f">{self.model.drag_px():.0f}px")
         self._do(self.input.move, x, y)
+
+    def _scroll_by(self, dy_px: float) -> None:
+        """Finger delta in screen px -> whole wheel notches. Down = wheel up."""
+        self.scroll_acc += dy_px / self.scale
+        steps = int(self.scroll_acc / SCROLL_PX)
+        self._last_steps = steps
+        if steps:
+            self.scroll_acc -= steps * SCROLL_PX
+            self._do(self.input.wheel, steps, 0)
 
     def up(self, x: int, y: int) -> None:
         self._cancel()
+        if self.swiping:
+            self.swiping = False
+            self.scroll_acc = 0
+            self.press = None
+            self._log({"t": "u", "x": x, "y": y}, "scroll-end")
+            return
         press, self.press = self.press, None
         if self.dragging:
             self.dragging = False
@@ -208,7 +252,7 @@ class Engine:
             self._do(w32.activate_under, x, y)
             self._do(self.input.button, "l", True)
             self._do(self.input.button, "l", False)
-            self._log({"t": "u", "x": x, "y": y}, "drag-tap", f"{drift}px")
+            self._log({"t": "u", "x": x, "y": y}, "drag-tap", f"{drift:.1f}px")
             return
         if verdict == "hold":
             # it never moved: the timer will do the right click, just not yet
@@ -221,7 +265,7 @@ class Engine:
         self._do(w32.activate_under, x, y)
         self._do(self.input.click, "l")
         self.model.learn_tap(duration_ms, drift)
-        self._log({"t": "u", "x": x, "y": y}, "click", f"{duration_ms:.0f}ms {drift}px")
+        self._log({"t": "u", "x": x, "y": y}, "click", f"{duration_ms:.0f}ms {drift:.1f}px")
 
     def scroll(self, dy: int, dx: int = 0) -> None:
         self._do(self.input.wheel, dy, dx)
@@ -236,6 +280,14 @@ class Engine:
         self._do(self.input.click, "r")
         self._log({"t": "hold", "x": x, "y": y}, "right-click",
                   f"posterior, {self.model.hold_ms():.0f}ms")
+        # a lost touchend must not leave the engine stuck in "pressed"
+        self.timer = asyncio.get_running_loop().call_later(1.5, self._forget_press)
+
+    def _forget_press(self) -> None:
+        if self.press and self.hold_fired:
+            self.press = None
+            self.hold_fired = False
+            self._log({"t": "auto"}, "released", "no touchend, press cleared")
 
     def _cancel(self) -> None:
         if self.timer is not None:

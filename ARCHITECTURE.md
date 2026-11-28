@@ -10,6 +10,8 @@ read any file and only look one level down.
      ┌───────────┼────────────┬─────────────┬────────────┐
      ▼           ▼            ▼             ▼            ▼
  webapp.py   encoder.py   tunnel.py    access.py    input.py
+     │                                                          │
+     └── chat.py  (proxies the agent API for the mobile chat page)
  routes, WS  ffmpeg+GOP   cloudflared  path, cookie, bans
      │           │            │             │
      ├───────────┴────────────┴─────────────┤
@@ -70,6 +72,7 @@ Hub.catch_up(ws)                     new viewer starts at the last keyframe,
 | is the encoder needed? | `encoder.Hub.start()` on connect, `schedule_idle()` 12 s after the last one |
 | where is the cursor? | `hooks.Cursor` (hook) → `server.cursor_loop()` (push) |
 | what is focused? | `hooks.Focus` (WinEvent) → same loop |
+| may the phone talk to the agent? | `chat.py`, same cookie as the desktop |
 | is a person at the PC? | `hooks.LocalUser` (injected flag ignored) |
 | rot or not? | `access.Auth.fail()` → `server.rotate()` → `tunnel` restart |
 

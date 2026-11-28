@@ -43,7 +43,9 @@ async def rotate() -> None:
     # A leaked link dies with the tunnel it points at: new path, new token, new
     # hostname. The new link goes to url_history.log.
     new_secrets()
-    if TUNNEL.proc and TUNNEL.proc.returncode is None:
+    # the tunnel process is detached and keeps running: kill it so a new host
+    # is issued, otherwise the old (possibly leaked) link would stay alive
+    if TUNNEL.proc and TUNNEL.proc.poll() is None:
         TUNNEL.proc.kill()
     else:
         TUNNEL.publish()

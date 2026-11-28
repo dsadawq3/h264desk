@@ -132,6 +132,18 @@ input_trace: true                 -> input_trace.jsonl, one decision per line
 tools/input_sim.py                -> scripted stream, dry run, mouse untouched
 ```
 
+## Chat with the agent
+
+The ⚙ panel has one more link: **chat with the agent**. It opens a plain text
+page for the running rhamz/opencode session — bubbles, a composer, a stop button,
+polling a small JSON every 1–4 s.
+
+No video, no canvas, no cursor: useful when all you need is to type a task from
+the phone. `chat.py` proxies `GET /api/session/:id/message` and
+`POST /api/session/:id/prompt` from the local agent (url and basic-auth password
+are read from `~/.local/state/rhamz/service.json`), under the same secret path and
+the same cookie as the desktop.
+
 ## Encoders
 
 `encoder` in `config.json`. `auto` walks the list and keeps the first encoder that

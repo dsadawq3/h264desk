@@ -41,6 +41,10 @@ async def main() -> int:
 
     await play(engine, "tap (80 ms, no drift)", [(0, "d", 0, 0), (0.08, "u", 0, 0)])
     await play(engine, "tap (60 ms, 2 px)", [(0, "d", 0, 0), (0.06, "u", 2, 1)])
+    await play(engine, "swipe up (fast vertical) — must scroll, not select", [
+        (0, "d", 0, 0), (0.02, "m", 0, -30), (0.02, "m", 0, -60),
+        (0.02, "m", 0, -90), (0.05, "u", 0, -90),
+    ])
     await play(engine, "drag (moves 40 px)", [
         (0, "d", 0, 0), (0.02, "m", 10, 0), (0.02, "m", 25, 0), (0.02, "m", 40, 0),
         (0.05, "u", 40, 0),

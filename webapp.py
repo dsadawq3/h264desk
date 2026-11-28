@@ -9,6 +9,7 @@ import time
 
 from aiohttp import WSMsgType, web
 
+import chat
 import hooks
 import win32 as w32
 from input import ENGINE
@@ -31,6 +32,25 @@ async def no_server_header(request: web.Request, response: web.StreamResponse) -
     response.headers.pop("Server", None)
 
 
+async def chat_route(request: web.Request, rest: str) -> web.StreamResponse:
+    """/<secret>/chat... -> the mobile chat (chat.py)."""
+    tail = rest[len("chat"):].lstrip("/")
+    if tail in ("", "index.html"):
+        return await chat.page(request)
+    if tail == "api/state":
+        return await chat.state(request)
+    if tail == "api/messages":
+        return await chat.messages(request)
+    if tail == "api/prompt":
+        return await chat.prompt(request)
+    if tail == "api/interrupt":
+        return await chat.interrupt(request)
+    if "/" not in tail and tail.endswith((".js", ".css", ".svg")):
+        request.match_info["name"] = tail
+        return await chat.asset(request)
+    raise web.HTTPNotFound()
+
+
 async def serve(request: web.Request, rest: str) -> web.StreamResponse:
     if rest in ("", "index.html"):
         resp: web.StreamResponse = web.FileResponse(ROOT / "static" / "index.html")
@@ -43,6 +63,8 @@ async def serve(request: web.Request, rest: str) -> web.StreamResponse:
                                   "focus": hooks.FG.title, "human": hooks.HUMAN.busy,
                                   "model": ENGINE.model.snapshot(),
                                   **HUB.info()})
+    elif rest == "chat" or rest.startswith("chat/"):
+        return await chat_route(request, rest)
     elif rest.startswith("static/"):
         path = (ROOT / "static" / rest[7:]).resolve()
         # no traversal, and only files we actually serve
