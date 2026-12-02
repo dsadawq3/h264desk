@@ -22,6 +22,7 @@ QUICK_URL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 DETACHED_PROCESS = 0x00000008
 CREATE_NEW_PROCESS_GROUP = 0x00000200
 URL_FILE = ROOT / "tunnel_url.txt"
+PID_FILE = ROOT / "tunnel.pid"
 LOG_FILE = ROOT / "tunnel.log"
 
 
@@ -54,9 +55,18 @@ class Tunnel:
 
     # ---------------------------------------------------------------- helpers --
     @staticmethod
-    def _cloudflared_alive(exe: str) -> bool:
+    def _alive(pid: int) -> bool:
+        """Is that pid still a cloudflared process?
+
+        Checking for *any* cloudflared.exe on the machine is not enough: another
+        copy of the app keeps its own tunnel running, and reusing its hostname
+        leaves us with a link that answers 530. The pid we spawned is the only
+        proof that the saved hostname is still ours.
+        """
+        if pid <= 0:
+            return False
         try:
-            out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq cloudflared.exe", "/NH"],
+            out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"],
                                  capture_output=True, text=True, timeout=5).stdout
         except Exception:  # noqa: BLE001
             return False
@@ -66,9 +76,14 @@ class Tunnel:
     def _spawn(exe: str, argv: list[str]):
         LOG_FILE.write_text("", encoding="utf-8")
         handle = open(LOG_FILE, "ab", buffering=0)
-        return subprocess.Popen(
+        proc = subprocess.Popen(
             argv, stdout=handle, stderr=handle, stdin=subprocess.DEVNULL, cwd=str(ROOT),
             creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | NO_WINDOW)
+        try:
+            PID_FILE.write_text(str(proc.pid), encoding="utf-8")
+        except OSError:
+            pass
+        return proc
 
     # ------------------------------------------------------------------- run --
     async def run(self) -> None:
@@ -84,12 +99,18 @@ class Tunnel:
             self.publish()
         else:
             saved = URL_FILE.read_text(encoding="utf-8").strip() if URL_FILE.exists() else ""
-            if saved.startswith("https://") and self._cloudflared_alive(exe):
+            try:
+                saved_pid = int(PID_FILE.read_text(encoding="utf-8").strip() or "0")
+            except (OSError, ValueError):
+                saved_pid = 0
+            if saved.startswith("https://") and self._alive(saved_pid):
                 # the tunnel survived a restart: keep the same address
                 self.url = saved
                 self.publish()
                 print(f"[tun] reusing the running tunnel: {saved}", flush=True)
                 return
+            if saved:
+                print(f"[tun] saved tunnel is gone (pid {saved_pid}), new host", flush=True)
 
         self.proc = self._spawn(exe, self._argv(exe))
         print("[tun] spawned", flush=True)

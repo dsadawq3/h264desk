@@ -75,6 +75,8 @@ user32.SendInput.argtypes = (w.UINT, ctypes.POINTER(INPUT), ctypes.c_int)
 user32.SendInput.restype = w.UINT
 user32.GetCursorInfo.argtypes = (ctypes.POINTER(CURSORINFO),)
 user32.GetCursorInfo.restype = w.BOOL
+user32.GetCursorPos.argtypes = (ctypes.POINTER(POINT),)
+user32.GetCursorPos.restype = w.BOOL
 user32.LoadCursorW.restype = w.HANDLE
 
 
@@ -120,6 +122,18 @@ class Input:
         nx = (x - self.vx) * 65535 // max(1, self.vw - 1)
         ny = (y - self.vy) * 65535 // max(1, self.vh - 1)
         send(_mouse(MOVE | ABSOLUTE | VIRTUALDESK, max(0, min(65535, nx)), max(0, min(65535, ny))))
+
+    def move_by(self, dx: int, dy: int) -> None:
+        """Relative move from wherever the pointer really is right now.
+
+        Touchpad mode has to be relative: the phone's idea of the absolute
+        position is always one broadcast old, and applying the gesture to a
+        stale anchor makes the pointer jump. GetCursorPos is the truth.
+        """
+        pt = POINT()
+        if not user32.GetCursorPos(ctypes.byref(pt)):
+            return
+        self.move(pt.x + int(dx), pt.y + int(dy))
 
     def button(self, name: str, down: bool) -> None:
         pair = {"l": (LDOWN, LUP), "r": (RDOWN, RUP), "m": (MDOWN, MUP)}.get(name, (LDOWN, LUP))

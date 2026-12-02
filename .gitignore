@@ -3,6 +3,8 @@
 config.json
 current_url.txt
 url_history.log
+tunnel.pid
+tunnel_url.txt
 server.log
 *.log
 

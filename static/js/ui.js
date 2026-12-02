@@ -106,7 +106,7 @@ export function cycleZoom() {
     if (Math.abs(st.zoom - presets[i]) < 0.09) { idx = i; break; }
   }
   const next = presets[(idx + 1) % presets.length];
-  setZoom(next, innerWidth / 2, innerHeight / 2, true);
+  setZoom(next, null, null, true);
   setHud(next === 1 ? t('fit') : Math.round(next * 100) + '%');
 }
 
@@ -146,6 +146,7 @@ export function switchLanguage(lang) {
 
 export function init() {
   handle.addEventListener('click', (e) => { e.preventDefault(); toggleTools(); });
+  tools.querySelector('[data-act="pad"]')?.classList.toggle('on', st.pad);
 
   tools.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
@@ -153,7 +154,12 @@ export function init() {
     bump();
     const act = btn.dataset.act;
 
-    if (act === 'kb') { document.getElementById('kb').focus(); return; }
+    if (act === 'kb') {
+      const kb = document.getElementById('kb');
+      if (document.activeElement === kb) kb.blur();
+      else kb.focus();
+      return;
+    }
     if (act === 'zoom') { cycleZoom(); return; }
     if (act === 'more') {
       tools.classList.toggle('expanded');
@@ -165,6 +171,13 @@ export function init() {
       sheet.classList.toggle('hidden');
       clearTimeout(toolsTimer);
       toolsTimer = setTimeout(closeTools, 9000);
+      return;
+    }
+    if (act === 'pad') {
+      st.pad = !st.pad;
+      try { localStorage.setItem('h264desk-pad', st.pad ? '1' : '0'); } catch (_) { /* private mode */ }
+      btn.classList.toggle('on', st.pad);
+      toast(t(st.pad ? 'pad_on' : 'pad_off'));
       return;
     }
     if (act === 'drag') {

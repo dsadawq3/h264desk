@@ -101,7 +101,7 @@ html, body {
 #handle {
   position: fixed;
   left: 0; right: 0;
-  bottom: 0;
+  bottom: var(--below, 0px);
   height: calc(26px + var(--safe-b));
   padding-bottom: var(--safe-b);
   display: flex;
@@ -124,7 +124,7 @@ html, body {
   position: fixed;
   left: 50%;
   transform: translate(-50%, 10px);
-  bottom: calc(30px + var(--safe-b));
+  bottom: calc(30px + var(--safe-b) + var(--below, 0px));
   display: flex;
   flex-direction: column;
   gap: var(--gap);
@@ -183,7 +183,7 @@ html, body {
   position: fixed;
   left: max(8px, env(safe-area-inset-left, 0px));
   right: max(8px, env(safe-area-inset-right, 0px));
-  bottom: calc(72px + var(--safe-b));
+  bottom: calc(72px + var(--safe-b) + var(--below, 0px));
   max-height: 62vh;
   overflow: auto;
   max-width: 440px;
@@ -307,7 +307,7 @@ html, body {
 #toast {
   position: fixed;
   left: 50%;
-  bottom: calc(40px + var(--safe-b));
+  bottom: calc(40px + var(--safe-b) + var(--below, 0px));
   transform: translate(-50%, 8px);
   max-width: min(88vw, 460px);
   padding: 9px 13px;
@@ -348,5 +348,5 @@ html, body {
 /* landscape: the sheet is wide and short, do not eat the whole screen */
 @media (orientation: landscape) and (max-height: 480px) {
   :root { --tap: 38px; }
-  #sheet { max-height: 70vh; bottom: calc(64px + var(--safe-b)); }
+  #sheet { max-height: 70vh; bottom: calc(64px + var(--safe-b) + var(--below, 0px)); }
 }

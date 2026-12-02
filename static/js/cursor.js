@@ -23,6 +23,12 @@ const SHAPES = {
 const node = document.getElementById('cur');
 let shapeCache = '';
 
+// The arrow's tip is the point you aim with, and it starts at (2,2) in the
+// 24×24 viewBox. Without this the drawn tip sits 2 CSS px below-right of the
+// point the click actually goes to, which on a fitted 1080p screen is ~10
+// desktop pixels — you end up aiming lower to hit a small control.
+const HOT = { arrow: [2, 2], help: [2, 2] };
+
 function setShape(name) {
   if (name === shapeCache) return;
   shapeCache = name;
@@ -65,8 +71,9 @@ export function render() {
   if (!st.curDirty) return;
   st.curDirty = false;
   const r = canvas.getBoundingClientRect();
-  const sx = r.left + (st.draw.x / st.W) * r.width;
-  const sy = r.top + (st.draw.y / st.H) * r.height;
+  const hot = HOT[st.draw.s] || [0, 0];
+  const sx = r.left + (st.draw.x / st.W) * r.width - hot[0];
+  const sy = r.top + (st.draw.y / st.H) * r.height - hot[1];
   node.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
   node.classList.toggle('hidden', !st.draw.v);
   setShape(st.draw.s);

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import time
 
 from aiohttp import WSMsgType, web
@@ -151,10 +152,17 @@ def apply(msg: dict, gate: Gate, ws: web.WebSocketResponse) -> None:
         ENGINE.up(int(msg["x"]), int(msg["y"]))
     elif t == "m":
         ENGINE.move(int(msg["x"]), int(msg["y"]))
+    elif t == "rm":
+        # touchpad mode: the PC applies the finger delta to the live pointer
+        INPUT.move_by(int(msg.get("dx", 0)), int(msg.get("dy", 0)))
     elif t == "click":
         button = str(msg.get("b", "l"))
-        if gate.click_allowed(button, hooks.CUR.x, hooks.CUR.y):
-            w32.activate_under(hooks.CUR.x, hooks.CUR.y)
+        # the pointer may still be in flight from the same packet, so the
+        # click carries its own point when it has one
+        x = int(msg.get("x", hooks.CUR.x))
+        y = int(msg.get("y", hooks.CUR.y))
+        if gate.click_allowed(button, x, y):
+            w32.activate_under(x, y)
             INPUT.click(button)
     elif t == "c":
         button, down = str(msg.get("b", "l")), bool(msg.get("d"))

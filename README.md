@@ -96,7 +96,8 @@ Nothing is written outside the project folder and the task list. To remove:
 | gesture | action |
 |---|---|
 | tap | click |
-| one finger | the pointer follows the finger, always |
+| one finger (absolute) | the pointer follows the finger, always |
+| 🖱 (touchpad) | the finger moves the pointer instead of placing it — one screen of travel = one desktop width; tap clicks where the pointer stands, hold = right click |
 | two fingers | scroll when zoomed out, pan with inertia when zoomed in |
 | pinch | zoom 100–500 %, anchored between the fingers |
 | two-finger tap | <kbd>Esc</kbd> |
@@ -125,6 +126,11 @@ and the thresholds are learned instead of written down:
 
 Both Gaussians are updated after every confirmed tap, so a person who taps in
 60 ms and a person who taps in 200 ms end up with different boundaries.
+
+Touchpad mode sends `{"t":"rm","dx":..,"dy":..}` instead: the PC applies the
+delta to the pointer it actually has (`GetCursorPos`), so the phone never needs
+to know the absolute position — which is always one broadcast old and makes an
+absolute jump land somewhere else.
 
 ```text
 /health                           -> "model": {"tap_ms":110,"tap_sd":53,"drift_px":2.0,"drag_px":6.9,"hold_ms":500}

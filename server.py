@@ -35,7 +35,7 @@ from webapp import build_app
 def single_instance() -> bool:
     # Windows allows two sockets on one port when SO_REUSEADDR is set, so check
     # by name instead: a second copy exits on its own.
-    handle = w32.kernel32.CreateMutexW(None, False, "Global\\h264desk-singleton")
+    handle = w32.kernel32.CreateMutexW(None, False, f"Global\\h264desk-{CFG['port']}-singleton")
     return bool(handle) and w32.ctypes.get_last_error() != 183
 
 

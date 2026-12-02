@@ -128,6 +128,15 @@ async function main() {
   addEventListener('resize', () => { st.curDirty = true; layout(); });
   addEventListener('orientationchange', () => setTimeout(layout, 250));
 
+  // The phone keyboard only shrinks the visual viewport: no resize event on
+  // window, the picture and the panel would stay under the keyboard.
+  const vv = window.visualViewport;
+  if (vv) {
+    const reflow = () => { st.curDirty = true; layout(); };
+    vv.addEventListener('resize', reflow);
+    vv.addEventListener('scroll', reflow);
+  }
+
   let hiddenTimer = null;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {

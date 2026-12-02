@@ -4,6 +4,7 @@
 const I18N = {
   ru: {
     keyboard: 'клавиатура', zoom: 'масштаб', hold: 'держать ЛКМ', rclick: 'правый клик', rclick_short: 'ПКМ',
+    pad: 'тачпад', pad_on: 'тачпад: палец ведёт курсор, тап — клик', pad_off: 'тачпад выкл: палец ставит курсор',
     more: 'ещё', settings: 'настройки', close: 'закрыть', panel: 'панель',
     screen: 'Экран', quality: 'Качество', language: 'Язык',
     paste_phone: 'вставить текст с телефона', get_clip: 'забрать буфер с ПК',
@@ -18,6 +19,7 @@ const I18N = {
   },
   en: {
     keyboard: 'keyboard', zoom: 'zoom', hold: 'hold left button', rclick: 'right click', rclick_short: 'RMB',
+    pad: 'touchpad', pad_on: 'touchpad: the finger moves the pointer, tap clicks', pad_off: 'touchpad off: the finger places the pointer',
     more: 'more', settings: 'settings', close: 'close', panel: 'panel',
     screen: 'Screen', quality: 'Quality', language: 'Lang',
     paste_phone: 'paste text from phone', get_clip: 'grab desktop clipboard',
@@ -32,6 +34,7 @@ const I18N = {
   },
   zh: {
     keyboard: '键盘', zoom: '缩放', hold: '按住左键', rclick: '右键', rclick_short: '右键',
+    pad: '触控板', pad_on: '触控板：手指移动指针，轻点即单击', pad_off: '触控板关闭：手指定位指针',
     more: '更多', settings: '设置', close: '关闭', panel: '面板',
     screen: '屏幕', quality: '画质', language: '语言',
     paste_phone: '从手机粘贴文本', get_clip: '取回电脑剪贴板',

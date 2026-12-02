@@ -61,6 +61,28 @@ Hub.catch_up(ws)                     new viewer starts at the last keyframe,
                                      no encoder restart needed
 ```
 
+## One touchpad gesture, end to end
+
+```
+finger ──► gestures.padMove()      finger delta × pxScale()
+             │  {"t":"rm","dx":..,"dy":..}        never an absolute point
+             ▼
+        webapp.apply()             win32.Input.move_by()
+             │                     GetCursorPos → SendInput absolute
+             ▼
+        the real pointer moves by exactly that delta
+             │
+        meanwhile the phone moved its drawn arrow by the same delta
+```
+
+## Where the picture lives
+
+`state.view()` returns the `visualViewport` rectangle, not `innerWidth/innerHeight`.
+A phone keyboard shrinks the visual viewport only and fires no window resize, so
+laying out against the layout viewport puts half the picture under the keyboard
+and every tap lands on something else. `layout()` centres the canvas in that
+rectangle, `clampPan()` clamps to it, and the panels are pushed up by `--below`.
+
 ## Who decides what
 
 | question | answered by |
@@ -74,6 +96,8 @@ Hub.catch_up(ws)                     new viewer starts at the last keyframe,
 | what is focused? | `hooks.Focus` (WinEvent) → same loop |
 | may the phone talk to the agent? | `chat.py`, same cookie as the desktop |
 | is a person at the PC? | `hooks.LocalUser` (injected flag ignored) |
+| touchpad or absolute? | `state.st.pad` → `gestures.padMove()` (deltas) vs `sendMove()` (absolute) |
+| where does the picture sit? | `state.view()` — the visual viewport, so the keyboard cannot cover it |
 | rot or not? | `access.Auth.fail()` → `server.rotate()` → `tunnel` restart |
 
 ## Rules the code keeps
@@ -94,4 +118,6 @@ Hub.catch_up(ws)                     new viewer starts at the last keyframe,
 | opens, but no picture | `encoder.py`, the `[enc]` lines in `server.log` |
 | picture but no input | `webapp.apply`, then `win32.Input` |
 | cursor jumps or lags | `hooks.py`, then `app.js` `localMoveUntil` |
+| picture sits behind the keyboard | `state.view()`, the visualViewport listeners in `main.js` |
+| saved tunnel link answers 530 | `tunnel.pid` — the process that issued it is gone |
 | link dies on its own | `access.Auth` rotated the secrets (see `[auth]` in the log) |
