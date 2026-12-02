@@ -83,11 +83,33 @@ laying out against the layout viewport puts half the picture under the keyboard
 and every tap lands on something else. `layout()` centres the canvas in that
 rectangle, `clampPan()` clamps to it, and the panels are pushed up by `--below`.
 
+## When someone guesses
+
+Two shapes of attack, two different answers (`access.Auth`).
+
+```
+one address                       a botnet with rotating addresses
+─────────────                     ─────────────────────────────────
+20 misses / 5 min                 12 misses / min
+  → 10 min ban                      → tarpit: each next one +0.25 s, max 2 s
+  → 30 min on the next visit       60 / min
+  → 2 h on the third                  → instant 404 for the rest of the minute
+                                    150 / min or 600 / 10 min
+                                      → new path, token and tunnel (once per 30 min)
+
+a valid key ──► served before all of it, ban lifted, misses forgotten
+```
+
+Everything a stranger gets is the same plain 404, so the response never says
+whether the path was right, the token was wrong or the address is banned. The
+only difference he can measure is time, and that time is ours to give.
+
 ## Who decides what
 
 | question | answered by |
 |---|---|
 | may this request in? | `access.Auth` + `webapp.dispatcher` |
+| may this attempt in? | `access.Auth.gate()` — per-IP cooldown, then the IP-less budget |
 | may this request in? | `webapp.dispatcher`: token segment or cookie |
 | is the link still valid? | `access.cookie_value()` (HMAC of the token) |
 | which encoder? | `encoder.encoder_order()` — auto walks nvenc → qsv → amf → x264 |
@@ -120,4 +142,5 @@ rectangle, `clampPan()` clamps to it, and the panels are pushed up by `--below`.
 | cursor jumps or lags | `hooks.py`, then `app.js` `localMoveUntil` |
 | picture sits behind the keyboard | `state.view()`, the visualViewport listeners in `main.js` |
 | saved tunnel link answers 530 | `tunnel.pid` — the process that issued it is gone |
+| 404 with the right link | banned: `python tools\relink.py --unban` |
 | link dies on its own | `access.Auth` rotated the secrets (see `[auth]` in the log) |

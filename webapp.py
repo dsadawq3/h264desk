@@ -16,7 +16,7 @@ import win32 as w32
 from input import ENGINE
 from access import AUTH, COOKIE, cookie_value, same
 from encoder import HUB
-from settings import CFG, PRESETS, ROOT
+from settings import CFG, LOCAL_IPS, PRESETS, ROOT
 from tunnel import TUNNEL
 
 STATIC_TYPES = {".js", ".css", ".png", ".svg", ".ico", ".woff2", ".webmanifest"}
@@ -63,7 +63,12 @@ async def serve(request: web.Request, rest: str) -> web.StreamResponse:
                                   "gop": len(HUB.gop), "tunnel": TUNNEL.url,
                                   "focus": hooks.FG.title, "human": hooks.HUMAN.busy,
                                   "model": ENGINE.model.snapshot(),
+                                  "auth": AUTH.snapshot(),
                                   **HUB.info()})
+    elif rest == "admin/unban":
+        return admin_unban(request)
+    elif rest == "admin/rotate":
+        return admin_rotate(request)
     elif rest == "chat" or rest.startswith("chat/"):
         return await chat_route(request, rest)
     elif rest.startswith("static/"):
@@ -78,6 +83,30 @@ async def serve(request: web.Request, rest: str) -> web.StreamResponse:
     return resp
 
 
+def admin_unban(request: web.Request) -> web.Response:
+    """Clear every ban and miss — localhost only.
+
+    The way back in when a flood from your own address (CGNAT, a shared office,
+    a hotel) locked you out, or after you fumbled the link twenty times.
+    """
+    if client_ip(request) not in LOCAL_IPS:
+        raise web.HTTPNotFound()
+    return web.json_response({"ok": True, "cleared": AUTH.clear_all()})
+
+
+def admin_rotate(request: web.Request) -> web.Response:
+    """New path, new token, new tunnel — localhost only."""
+    if client_ip(request) not in LOCAL_IPS:
+        raise web.HTTPNotFound()
+    if AUTH.rotating:
+        return web.json_response({"ok": True, "rotating": True, "already": True})
+    AUTH.rotating = True
+    AUTH.last_rotate = time.monotonic()
+    if AUTH.on_wave:
+        asyncio.get_running_loop().create_task(AUTH.on_wave())
+    return web.json_response({"ok": True, "rotating": True})
+
+
 async def dispatcher(request: web.Request) -> web.StreamResponse:
     # Only /<secret>/... exists. Everything else is a plain 404, so a scanner
     # cannot tell what is running here.
@@ -85,8 +114,6 @@ async def dispatcher(request: web.Request) -> web.StreamResponse:
     if not (request.path == prefix or request.path.startswith(prefix + "/")):
         raise web.HTTPNotFound()
     ip = client_ip(request)
-    if AUTH.banned_now(ip):
-        raise web.HTTPTooManyRequests()
     rest = request.path[len(prefix):].strip("/")
 
     # The token is the first segment after the secret: /<path>/<token>/...
@@ -97,9 +124,21 @@ async def dispatcher(request: web.Request) -> web.StreamResponse:
         rest = tail
 
     cookie_ok = same(request.cookies.get(COOKIE), cookie_value())
+
     if not (carried or cookie_ok):
+        # A stranger gets one plain 404 wherever he is wrong: the path, the
+        # token and the ban are indistinguishable, and none of it is worth a
+        # log line. What costs him is wall-clock time: the gate decides whether
+        # this attempt is answered now, after a delay, or not at all.
+        verdict, wait = AUTH.gate(ip)
+        if wait:
+            await asyncio.sleep(wait)
         AUTH.fail(ip)
-        raise web.HTTPForbidden()
+        raise web.HTTPNotFound()
+
+    # A valid key: this is the owner, whatever address he is on. Cancel the
+    # misses of that address so a mistyped link cannot ban the person behind it.
+    AUTH.clear(ip)
 
     if carried:
         # Trade the token in the path for a cookie and get it out of the

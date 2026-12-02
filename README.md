@@ -196,12 +196,32 @@ Everything lives under a secret path, `https://host/<20 hex>/<32 hex>/`. `GET /`
   token leaves the address bar and `Referer` for good;
 - the cookie is an HMAC of the token, not the token;
 - comparisons use `hmac.compare_digest`;
+- anything without a valid key is answered with the **same plain 404** — wrong
+  path, wrong token and a ban are indistinguishable, so a scanner has no oracle;
 - 20 misses from one IP in 5 minutes → 10 minute ban, keyed by `CF-Connecting-IP`;
-- 150 misses a minute or 600 in 10 minutes → new path, new token, new tunnel; the
-  old link dies and the new one goes to `url_history.log`;
-- localhost is never counted, so your own checks cannot lock you out;
+  coming back after it → 30 minutes, a third time within a day → 2 hours;
+- IP rotation is ignored, because the address is not what spends the machine:
+  12 missed requests a minute start a **tarpit** (each further one is answered up
+  to 2 s later — the attacker holds sockets, we hold an `await sleep`), 60 a
+  minute stop the answers for the rest of the minute, 150 a minute or 600 in
+  10 minutes mean a real wave → new path, new token, new tunnel (at most once per
+  30 minutes);
+- a request that carries the token or the cookie is served **before** any of the
+  above and clears that address's misses, so traffic from your own address
+  (CGNAT, a shared office) cannot lock you out;
+- localhost is never counted, so your own checks cannot lock you out either;
 - the listener binds `127.0.0.1`, only the tunnel reaches it;
-- one process per machine (`Global\h264desk-singleton`).
+- one process per port (`Global\h264desk-<port>-singleton`).
+
+Forgot the link, or fumbled it twenty times? It is on the PC, no password needed:
+
+```powershell
+python tools\relink.py            # the link as it is now
+python tools\relink.py --unban    # clear every ban and miss
+python tools\relink.py --rotate   # new path, token and tunnel
+```
+
+Both admin calls work from `127.0.0.1` only; from the tunnel they are a plain 404.
 
 > [!WARNING]
 > This protects you from scanners and from a leaked URL, not from someone you gave
@@ -270,6 +290,7 @@ tools/         send.py, doctor.py, hook_probe.py
 | picture, no input | elevated task? `SendInput` is blocked into higher-integrity windows |
 | cursor stutters | `tools/hook_probe.py`, then the `localMoveUntil` window in the client |
 | link died by itself | `[auth]` in the log — secrets were rotated |
+| 404 everywhere, even with the link | not rotated: banned. `python tools\relink.py --unban` |
 
 ```powershell
 .\.venv\Scripts\python.exe tools\doctor.py     # environment check
